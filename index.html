@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Daily Tracker">
+    <title>Daily Tracker</title>
+    <style>
+        :root {
+            --bg-color: #f2f2f7;
+            --card-bg: #ffffff;
+            --text-color: #000000;
+            --accent-color: #007aff;
+            --border-color: #e5e5ea;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            padding-top: calc(20px + env(safe-area-inset-top));
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+            -webkit-user-select: none;
+        }
+
+        header {
+            width: 100%;
+            max-width: 400px;
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 20px;
+        }
+
+        .nav-btn {
+            background-color: var(--card-bg);
+            color: var(--accent-color);
+            border: none;
+            padding: 10px 16px;
+            border-radius: 20px;
+            font-size: 15px;
+            font-weight: 600;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            cursor: pointer;
+        }
+
+        .screen {
+            width: 100%;
+            max-width: 400px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .date-container {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .day-name {
+            font-size: 26px;
+            font-weight: 700;
+            text-transform: capitalize;
+            margin: 0;
+        }
+
+        .full-date {
+            font-size: 15px;
+            color: #8e8e93;
+            margin-top: 4px;
+        }
+
+        .checklist {
+            background-color: var(--card-bg);
+            border-radius: 16px;
+            width: 100%;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            overflow: hidden;
+            margin-bottom: 30px;
+        }
+
+        .item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 16px;
+            font-weight: 500;
+        }
+
+        .item:last-child {
+            border-bottom: none;
+        }
+
+        .checkbox {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: 2px solid #c7c7cc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .checkbox.checked {
+            background-color: #34c759;
+            border-color: #34c759;
+        }
+
+        .checkbox.checked::after {
+            content: '✓';
+            color: white;
+            font-size: 15px;
+            font-weight: bold;
+        }
+
+        .log-list {
+            width: 100%;
+        }
+
+        .log-day {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 15px 20px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+        }
+
+        .log-day-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--accent-color);
+            text-transform: capitalize;
+        }
+
+        .log-item {
+            font-size: 14px;
+            margin: 6px 0;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .status-ok { color: #34c759; font-weight: 600; }
+        .status-no { color: #ff3b30; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <button id="toggleBtn" class="nav-btn" onclick="toggleView()">📅 Registro</button>
+    </header>
+
+    <!-- SCHERMATA PRINCIPALE -->
+    <main id="mainScreen" class="screen">
+        <div class="date-container">
+            <h1 class="day-name" id="dayName">---</h1>
+            <div class="full-date" id="fullDate">---</div>
+        </div>
+
+        <div class="checklist" id="checklist"></div>
+    </main>
+
+    <!-- SCHERMATA REGISTRO -->
+    <section id="logScreen" class="screen hidden">
+        <div class="date-container">
+            <h1 class="day-name">Registro Storico</h1>
+        </div>
+        <div class="log-list" id="logContainer"></div>
+    </section>
+
+    <script>
+        // ELENCO PERSONALIZZATO DELLE ABITUDINI
+        const habitList = [
+            "5km di corsa",
+            "50 flessioni",
+            "20 trazioni/30 inversa",
+            "no seghe 🪚",
+            "no alcol",
+            "2 litri d’acqua",
+            "50 squat jump con i pesi",
+            "30 tricipiti al mobile",
+            "100 tiri",
+            "5x30s palleggi heavyball"
+        ];
+
+        const todayKey = new Date().toISOString().split('T')[0];
+        let appData = JSON.parse(localStorage.getItem('dailyHabitsData')) || {};
+
+        if (!appData[todayKey]) {
+            appData[todayKey] = habitList.map(item => ({ title: item, completed: false }));
+            saveData();
+        }
+
+        function saveData() {
+            localStorage.setItem('dailyHabitsData', JSON.stringify(appData));
+        }
+
+        function initMainScreen() {
+            const now = new Date();
+            const optionsDay = { weekday: 'long' };
+            const optionsDate = { day: 'numeric', month: 'long', year: 'numeric' };
+            
+            document.getElementById('dayName').textContent = now.toLocaleDateString('it-IT', optionsDay);
+            document.getElementById('fullDate').textContent = now.toLocaleDateString('it-IT', optionsDate);
+
+            const container = document.getElementById('checklist');
+            container.innerHTML = '';
+
+            appData[todayKey].forEach((habit, index) => {
+                const div = document.createElement('div');
+                div.className = 'item';
+                div.innerHTML = `
+                    <span>${habit.title}</span>
+                    <div class="checkbox ${habit.completed ? 'checked' : ''}" onclick="toggleCheck(${index})"></div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function toggleCheck(index) {
+            appData[todayKey][index].completed = !appData[todayKey][index].completed;
+            saveData();
+            initMainScreen();
+        }
+
+        function toggleView() {
+            const mainScreen = document.getElementById('mainScreen');
+            const logScreen = document.getElementById('logScreen');
+            const btn = document.getElementById('toggleBtn');
+
+            if (mainScreen.classList.contains('hidden')) {
+                mainScreen.classList.remove('hidden');
+                logScreen.classList.add('hidden');
+                btn.textContent = '📅 Registro';
+            } else {
+                renderLog();
+                mainScreen.classList.add('hidden');
+                logScreen.classList.remove('hidden');
+                btn.textContent = '← Torna indietro';
+            }
+        }
+
+        function renderLog() {
+            const container = document.getElementById('logContainer');
+            container.innerHTML = '';
+
+            const sortedDates = Object.keys(appData).sort().reverse();
+
+            if (sortedDates.length === 0) {
+                container.innerHTML = '<p style="text-align:center;">Nessun dato registrato.</p>';
+                return;
+            }
+
+            sortedDates.forEach(dateStr => {
+                const dayBox = document.createElement('div');
+                dayBox.className = 'log-day';
+
+                const formattedDate = new Date(dateStr + 'T00:00:00').toLocaleDateString('it-IT', {
+                    weekday: 'short', day: 'numeric', month: 'short'
+                });
+
+                let itemsHtml = `<div class="log-day-title">${formattedDate}</div>`;
+                appData[dateStr].forEach(habit => {
+                    itemsHtml += `
+                        <div class="log-item">
+                            <span>${habit.title}</span>
+                            <span class="${habit.completed ? 'status-ok' : 'status-no'}">
+                                ${habit.completed ? '✓ Fatto' : '✕ No'}
+                            </span>
+                        </div>
+                    `;
+                });
+
+                dayBox.innerHTML = itemsHtml;
+                container.appendChild(dayBox);
+            });
+        }
+
+        initMainScreen();
+    </script>
+</body>
+</html>
